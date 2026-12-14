@@ -4,21 +4,32 @@ name: Pruebas
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # Un cambio solo de documentos no gasta pruebas.
+    paths-ignore: ["docs/**/*.md", "*.md"]
   push:
     branches: [main]
+    paths-ignore: ["docs/**/*.md", "*.md"]
 
 permissions:
   contents: read
 
+# Un commit nuevo en el mismo PR cancela la corrida vieja. En la rama principal nunca se cancela.
 concurrency:
   group: pruebas-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   pytest:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # En borrador falla a propósito: las pruebas no corren y debe verse en rojo, no como si hubieran pasado.
+      - name: ¿Está listo para revisión?
+        if: github.event.pull_request.draft
+        run: |
+          echo "::error::PR en borrador: las pruebas no han corrido. Márcalo listo para revisión (gh pr ready) y corren."
+          exit 1
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
